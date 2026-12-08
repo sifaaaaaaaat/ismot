@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Solar System — Three.js</title>
+<title>Solar System → Universe → Multiverse</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -24,6 +24,7 @@
     pointer-events: none;
     user-select: none;
     text-shadow: 0 1px 12px rgba(0, 0, 0, 0.8);
+    max-width: min(420px, 72vw);
   }
   .hud h1 {
     margin: 0;
@@ -36,8 +37,44 @@
   .hud p {
     margin: 6px 0 0;
     font-size: 11.5px;
-    letter-spacing: 0.06em;
+    line-height: 1.5;
+    letter-spacing: 0.05em;
     color: rgba(214, 226, 246, 0.55);
+  }
+
+  .nav {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 4px;
+    padding: 5px;
+    border-radius: 999px;
+    border: 1px solid rgba(150, 178, 230, 0.16);
+    background: rgba(12, 17, 28, 0.72);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    z-index: 3;
+  }
+  .nav button {
+    border: 0;
+    background: transparent;
+    color: rgba(200, 214, 238, 0.6);
+    font: inherit;
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    padding: 9px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+  .nav button:hover { color: #eaf1ff; }
+  .nav button.is-active {
+    background: rgba(120, 170, 255, 0.16);
+    color: #eaf1ff;
   }
 
   /* ------------------------------ info card ------------------------------ */
@@ -52,8 +89,7 @@
     padding: 24px 24px 22px;
     border-radius: 18px;
     border: 1px solid rgba(150, 178, 230, 0.16);
-    background:
-      linear-gradient(180deg, rgba(20, 28, 46, 0.9), rgba(9, 13, 22, 0.92));
+    background: linear-gradient(180deg, rgba(20, 28, 46, 0.9), rgba(9, 13, 22, 0.92));
     box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
@@ -61,6 +97,7 @@
     transform: translate(28px, -50%) scale(0.98);
     pointer-events: none;
     transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 4;
     scrollbar-width: thin;
     scrollbar-color: rgba(150, 178, 230, 0.3) transparent;
   }
@@ -69,17 +106,16 @@
     transform: translate(0, -50%) scale(1);
     pointer-events: auto;
   }
-
   .card-kicker {
     margin: 0;
     font-size: 10.5px;
-    letter-spacing: 0.2em;
+    letter-spacing: 0.18em;
     text-transform: uppercase;
     color: rgba(160, 200, 255, 0.65);
   }
   .card h2 {
     margin: 8px 0 0;
-    font-size: 29px;
+    font-size: 28px;
     font-weight: 600;
     letter-spacing: -0.015em;
     line-height: 1.1;
@@ -116,7 +152,6 @@
     line-height: 1.65;
     color: rgba(214, 226, 246, 0.72);
   }
-
   .card-close {
     position: absolute;
     top: 14px;
@@ -134,17 +169,14 @@
     cursor: pointer;
     transition: background 0.2s ease, color 0.2s ease;
   }
-  .card-close:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: #ffffff;
-  }
+  .card-close:hover { background: rgba(255, 255, 255, 0.1); color: #ffffff; }
 
   .loader {
     position: fixed;
     inset: 0;
     display: grid;
     place-items: center;
-    z-index: 5;
+    z-index: 6;
     background: #04050a;
     font-size: 11.5px;
     letter-spacing: 0.24em;
@@ -158,7 +190,7 @@
     display: none;
     position: fixed;
     inset: 0;
-    z-index: 6;
+    z-index: 7;
     place-content: center;
     padding: 32px;
     text-align: center;
@@ -182,6 +214,8 @@
     .card.is-open { transform: translateY(0) scale(1); }
     .card h2 { font-size: 24px; }
     .hud { padding: 16px 18px; }
+    .nav { bottom: 14px; }
+    .nav button { padding: 8px 11px; font-size: 9.5px; letter-spacing: 0.1em; }
   }
 </style>
 </head>
@@ -189,9 +223,15 @@
 <canvas id="scene"></canvas>
 
 <div class="hud">
-  <h1>Solar System</h1>
-  <p>Drag to rotate &middot; scroll to zoom &middot; click a world</p>
+  <h1 id="hudTitle">The Solar System</h1>
+  <p id="hudHint">Drag to rotate &middot; scroll to zoom &middot; click a world</p>
 </div>
+
+<nav class="nav" id="nav">
+  <button data-level="system" class="is-active">System</button>
+  <button data-level="universe">Universe</button>
+  <button data-level="multiverse">Multiverse</button>
+</nav>
 
 <aside class="card" id="card" aria-live="polite">
   <button class="card-close" id="cardClose" aria-label="Close">&times;</button>
@@ -249,6 +289,25 @@ const PLANETS = [
   { name: 'Neptune', size: 1.00, a: 47.5, e: 0.009, inc: 0.031, period: 164.8, tilt: 0.494, spin: 1.50, kind: 'gas', cols: ['#5478cc', '#2d4787'], seed: 83, bands: 5 },
 ];
 
+const GALAXIES = [
+  { key: 'Milky Way', pos: [0, 0, 0], tint: 0xc9dcff, size: 620, scaleIn: 1 },
+  { key: 'Andromeda (M31)', pos: [-2100, 320, 1100], tint: 0xffd8b4, size: 700 },
+  { key: 'Triangulum (M33)', pos: [-1500, -260, 1900], tint: 0xffe4c4, size: 430 },
+  { key: 'Large Magellanic Cloud', pos: [560, -190, -480], tint: 0xdfe9ff, size: 260 },
+  { key: 'Virgo Cluster', pos: [2600, 640, -1500], tint: 0xffc9d8, size: 780 },
+  { key: 'Laniakea Supercluster', pos: [-2700, -780, -2100], tint: 0xb8ffe4, size: 900 },
+];
+
+const UNIVERSES = [
+  { key: 'Universe Prime', color: 0x6fa8ff, pos: [0, 0, 0], radius: 1150 },
+  { key: 'Slow Light Branch', color: 0xffb066, pos: [-2700, 820, -600], radius: 980 },
+  { key: 'Heavy Gravity Branch', color: 0xff7f9e, pos: [2500, 1040, 780], radius: 1060 },
+  { key: 'Dark Branch', color: 0x9b7bff, pos: [-1600, -980, 1950], radius: 900 },
+  { key: 'Mirror Branch', color: 0x66e0d0, pos: [1750, -820, -2000], radius: 940 },
+  { key: 'Cold Ember Branch', color: 0xffe28a, pos: [-3300, -420, 2050], radius: 860 },
+  { key: 'Bubble Collision', color: 0xff9a5c, pos: [3200, 320, -1000], radius: 780 },
+];
+
 /* ------------------------------- reference ------------------------------- */
 
 const INFO = {
@@ -262,7 +321,7 @@ const INFO = {
       ['Age', '≈ 4.6 billion years'],
       ['Made of', '73% hydrogen, 25% helium'],
     ],
-    blurb: 'A sphere of plasma held together by its own gravity. Every second it fuses about 600 million tonnes of hydrogen into helium, and the light leaving its surface takes 8 minutes 20 seconds to reach Earth.',
+    blurb: 'A sphere of plasma held together by its own gravity. Every second it fuses about 600 million tonnes of hydrogen into helium, and the light leaving its surface takes 8 minutes 20 seconds to reach Earth. It is one of roughly 200 billion stars in the Milky Way.',
   },
   Mercury: {
     kind: 'Terrestrial planet',
@@ -376,12 +435,159 @@ const INFO = {
     ],
     blurb: 'The windiest world known — storms tear along at up to 2,100 km/h. It was found by mathematics before anyone saw it through a telescope.',
   },
+
+  'Milky Way': {
+    kind: 'Barred spiral galaxy — our home',
+    rows: [
+      ['Diameter', '≈ 100,000 light-years'],
+      ['Stars', '100–400 billion'],
+      ['Age', '≈ 13.6 billion years'],
+      ['Sun’s distance to centre', '≈ 26,000 light-years'],
+      ['Our arm', 'Orion Arm'],
+      ['Supermassive black hole', 'Sagittarius A*, 4 million Suns'],
+    ],
+    blurb: 'Your entire view of the night sky, and every star in the system view, belongs to this one galaxy. The Sun orbits its centre once every 230 million years — one galactic year.',
+  },
+  'Andromeda (M31)': {
+    kind: 'Spiral galaxy',
+    rows: [
+      ['Distance', '2.5 million light-years'],
+      ['Diameter', '≈ 220,000 light-years'],
+      ['Stars', '≈ 1 trillion'],
+      ['Approach speed', '≈ 110 km/s'],
+      ['Visibility', 'Faint naked-eye smudge from dark sites'],
+      ['Fate', 'Will merge with the Milky Way in ≈ 4.5 billion years'],
+    ],
+    blurb: 'The nearest large galaxy and the most distant thing you can see without a telescope. It is roughly twice as wide as the Milky Way and closing in on us.',
+  },
+  'Triangulum (M33)': {
+    kind: 'Spiral galaxy',
+    rows: [
+      ['Distance', '2.7 million light-years'],
+      ['Diameter', '≈ 60,000 light-years'],
+      ['Stars', '≈ 40 billion'],
+      ['Third largest', 'in the Local Group'],
+      ['Bridges', 'Hydrogen stream connecting it to Andromeda'],
+    ],
+    blurb: 'The smallest of the three big Local Group spirals, with a bright core and loosely wound arms. Star formation runs hot here, lighting up huge nebulae.',
+  },
+  'Large Magellanic Cloud': {
+    kind: 'Satellite galaxy',
+    rows: [
+      ['Distance', '≈ 163,000 light-years'],
+      ['Diameter', '≈ 14,000 light-years'],
+      ['Stars', '≈ 30 billion'],
+      ['Type', 'Magellanic spiral'],
+      ['Notable', 'Host of supernova SN 1987A'],
+    ],
+    blurb: 'A small galactic companion visible from the southern hemisphere. It is being torn into the Milky Way, leaving a stream of hydrogen trailing behind it.',
+  },
+  'Virgo Cluster': {
+    kind: 'Galaxy cluster',
+    rows: [
+      ['Distance', '≈ 54 million light-years'],
+      ['Galaxies', '≈ 1,300'],
+      ['Span', '≈ 15 million light-years'],
+      ['Mass', '≈ 1.2 quadrillion Suns'],
+      ['Role', 'Anchor of the Local Supercluster'],
+    ],
+    blurb: 'The nearest big cluster and the centre of our local universe of galaxies. Its enormous gravity pulls the Local Group toward it; the whole cluster glows in X-rays at 10 million K.',
+  },
+  'Laniakea Supercluster': {
+    kind: 'Supercluster',
+    rows: [
+      ['Diameter', '≈ 520 million light-years'],
+      ['Galaxies', '≈ 100,000'],
+      ['Contains', 'Local Group and Virgo Cluster'],
+      ['Flow', 'All of it drains toward the Great Attractor'],
+      ['Named', '2014, “immeasurable heaven” in Hawaiian'],
+    ],
+    blurb: 'At this scale, galaxies stop looking like objects and become the moving parts of a single flow — everything here is drifting toward one region, the Great Attractor.',
+  },
+
+  'Universe Prime': {
+    kind: 'Our universe',
+    rows: [
+      ['Age', '13.8 billion years'],
+      ['Observable diameter', '93 billion light-years'],
+      ['Expansion', '67–74 km/s per megaparsec'],
+      ['Dark energy', '68% of the contents'],
+      ['Dark matter', '27%'],
+      ['Ordinary matter', '5%'],
+      ['Postal code', 'Laniakea → Virgo → Milky Way → Orion Arm'],
+    ],
+    blurb: 'Everything in the other two views lives here. Our physics has one set of strengths and constants — gravity weak, electromagnetism strong, vacuum almost empty — and every measurement so far fits.',
+  },
+  'Slow Light Branch': {
+    kind: 'Hypothetical branch — illustrative',
+    rows: [
+      ['Light speed', '≈ 0.6× ours'],
+      ['Consequence', 'Atoms above iron never form'],
+      ['Stars', 'Dim, long-lived, barely fusing'],
+      ['Chemistry', 'Slow electrons cannot form stable molecules'],
+    ],
+    blurb: 'A lower cosmic speed limit would flatten the elements: no carbon, no oxygen, no chemistry as we know it. A thought experiment, not an observation.',
+  },
+  'Heavy Gravity Branch': {
+    kind: 'Hypothetical branch — illustrative',
+    rows: [
+      ['Gravitational strength', '≈ 10× ours'],
+      ['Structure', 'Stars collapse within millions of years'],
+      ['Galaxies', 'Small, dense, gas-poor'],
+      ['Habitable zones', 'Narrower than a planet'],
+    ],
+    blurb: 'Stronger gravity would shorten the lives of stars and squeeze galaxies tight. Nothing like a 4.6-billion-year old Sun would last long enough to build planets.',
+  },
+  'Dark Branch': {
+    kind: 'Hypothetical branch — illustrative',
+    rows: [
+      ['Stars', 'None — gas never collapsed'],
+      ['Contents', 'Dark matter and dark energy only'],
+      ['Light', 'No sources at all'],
+      ['Would look like', 'A perfectly black, expanding vacuum'],
+    ],
+    blurb: 'Here the density of ordinary matter never crossed the threshold that lights a star, leaving a universe of gravity wells and nothing to see.',
+  },
+  'Mirror Branch': {
+    kind: 'Hypothetical branch — illustrative',
+    rows: [
+      ['Mass hierarchy', 'Reversed from ours'],
+      ['Particles', 'Heavy constants a mirror image'],
+      ['Geometry', 'Parity flipped'],
+      ['Motifs', 'Ellipticals here wind the opposite way'],
+    ],
+    blurb: 'A universe that is the same laws written inside out. Because the corners of these bubbles never touch ours, there is no experiment that could reach it.',
+  },
+  'Cold Ember Branch': {
+    kind: 'Hypothetical branch — illustrative',
+    rows: [
+      ['Expansion', 'Far too fast'],
+      ['Structure', 'No galaxies ever form'],
+      ['Contents', 'Thin plasma, cooling forever'],
+      ['Temperature', 'A fraction above absolute zero'],
+    ],
+    blurb: 'Inflation that never stopped running hard would spread matter thin before gravity had a chance to clump it. No stars, no light, no observers.',
+  },
+  'Bubble Collision': {
+    kind: 'Hypothetical branch — illustrative',
+    rows: [
+      ['What it is', 'Where two vacuum states meet'],
+      ['Boundary', 'A domain wall moving at the speed of light'],
+      ['Signature', 'A cold spot in the cosmic background'],
+      ['Status', 'One candidate explanation for a CMB anomaly'],
+    ],
+    blurb: 'If other universes sit in the same landscape, some may have bumped into ours. The edge would slice through space as a shockwave, and we would see it as a patch of the sky that behaves differently.',
+  },
 };
 
 /* -------------------------------- renderer ------------------------------- */
 
 const canvas = document.getElementById('scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: true,
+  logarithmicDepthBuffer: true,
+});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -390,7 +596,7 @@ renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x03040a);
 
-const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 4000);
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 60000);
 camera.position.set(0, 30, 66);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -508,7 +714,6 @@ function makeGasTexture(base, accent, seed, bands) {
 
   ctx.putImageData(img, 0, 0);
 
-  // Storm ovals, like the Great Red Spot.
   for (let i = 0; i < 26; i++) {
     ctx.globalAlpha = 0.05 + Math.random() * 0.1;
     ctx.fillStyle = Math.random() > 0.5 ? lo : hi;
@@ -545,7 +750,6 @@ function makeRockTexture(base, accent, seed) {
 
       let shade = clamp01(broad * 0.72 + detail * 0.22 + grain * 0.12);
 
-      // Craters: darker pits with a lighter rim.
       const pit = fbm(noise, nx * 0.42 + 200, ny * 0.42 + 200, 2);
       if (pit > 0.62) shade *= 0.78 + (1 - pit) * 0.2;
       else if (pit > 0.58) shade = clamp01(shade * 1.12);
@@ -595,12 +799,10 @@ function makeEarthTexture(seed) {
 
       if (elev > 0.515) {
         const t = clamp01((elev - 0.515) / 0.26);
-        r = mix(grass[0], desert[0], clamp01(detail * 1.6 - 0.2));
-        g = mix(grass[1], desert[1], clamp01(detail * 1.6 - 0.2));
-        b = mix(grass[2], desert[2], clamp01(detail * 1.6 - 0.2));
-        r = mix(r, rock[0], t * t);
-        g = mix(g, rock[1], t * t);
-        b = mix(b, rock[2], t * t);
+        const dry = clamp01(detail * 1.6 - 0.2);
+        r = mix(mix(grass[0], desert[0], dry), rock[0], t * t);
+        g = mix(mix(grass[1], desert[1], dry), rock[1], t * t);
+        b = mix(mix(grass[2], desert[2], dry), rock[2], t * t);
       } else {
         const depth = clamp01((0.515 - elev) / 0.22);
         r = mix(shallow[0], deep[0], depth);
@@ -608,7 +810,6 @@ function makeEarthTexture(seed) {
         b = mix(shallow[2], deep[2], depth);
       }
 
-      // Polar caps, ragged at the edges.
       const polar = clamp01(1 - Math.min(lat, 1 - lat) / 0.085);
       if (polar > 0) {
         const cover = clamp01(polar * (0.7 + detail * 0.9));
@@ -768,19 +969,102 @@ function makeSelectionTexture() {
   return texture;
 }
 
-/* --------------------------------- scene --------------------------------- */
+function makeGalaxyTexture(arms) {
+  const s = 256;
+  const c = newCanvas(s, s);
+  const ctx = c.getContext('2d');
+  const cx = s / 2;
+  const cy = s / 2;
+
+  const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, s * 0.2);
+  core.addColorStop(0.0, 'rgba(255, 249, 235, 1)');
+  core.addColorStop(0.35, 'rgba(255, 214, 168, 0.5)');
+  core.addColorStop(1.0, 'rgba(255, 176, 120, 0)');
+  ctx.fillStyle = core;
+  ctx.fillRect(0, 0, s, s);
+
+  for (let a = 0; a < arms; a++) {
+    const base = (a / arms) * Math.PI * 2;
+    for (let i = 0; i < 620; i++) {
+      const t = Math.pow(Math.random(), 0.62);
+      const radius = s * 0.05 + t * s * 0.44;
+      const angle = base + t * 3.6 + (Math.random() - 0.5) * 0.5;
+      const x = cx + Math.cos(angle) * radius;
+      const y = cy + Math.sin(angle) * radius * 0.52;
+      const alpha = (1 - t) * 0.55 * Math.random();
+      ctx.fillStyle = Math.random() > 0.72
+        ? 'rgba(176, 206, 255,' + alpha + ')'
+        : 'rgba(255, 226, 190,' + alpha + ')';
+      ctx.beginPath();
+      ctx.arc(x, y, 0.5 + Math.random() * 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  const texture = new THREE.CanvasTexture(c);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+function makeNebulaTexture(hex) {
+  const s = 256;
+  const c = newCanvas(s, s);
+  const ctx = c.getContext('2d');
+  const [r, g, b] = hexToRgb('#' + hex.toString(16).padStart(6, '0'));
+
+  const gradient = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  gradient.addColorStop(0.0, 'rgba(' + r + ',' + g + ',' + b + ',0.55)');
+  gradient.addColorStop(0.45, 'rgba(' + r + ',' + g + ',' + b + ',0.18)');
+  gradient.addColorStop(1.0, 'rgba(' + r + ',' + g + ',' + b + ',0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, s, s);
+
+  for (let i = 0; i < 60; i++) {
+    ctx.globalAlpha = 0.02 + Math.random() * 0.06;
+    ctx.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',1)';
+    ctx.beginPath();
+    ctx.ellipse(
+      s / 2 + (Math.random() - 0.5) * s * 0.7,
+      s / 2 + (Math.random() - 0.5) * s * 0.7,
+      8 + Math.random() * 46, 6 + Math.random() * 30,
+      Math.random() * Math.PI, 0, Math.PI * 2
+    );
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  const texture = new THREE.CanvasTexture(c);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/* ------------------------------ scene layers ----------------------------- */
+
+const systemGroup = new THREE.Group();
+const universeGroup = new THREE.Group();
+const multiverseGroup = new THREE.Group();
+universeGroup.visible = false;
+multiverseGroup.visible = false;
+scene.add(systemGroup, universeGroup, multiverseGroup);
+
+const pickables = { system: [], universe: [], multiverse: [] };
+const glowTexture = makeGlowTexture();
+
+/* --------------------------------- system -------------------------------- */
 
 // Sunlight falls off with distance, so the inner planets are brighter.
-scene.add(new THREE.PointLight(0xfff1d6, 26, 0, 1));
-scene.add(new THREE.AmbientLight(0x2b3550, 0.42));
+const sunlight = new THREE.PointLight(0xfff1d6, 26, 0, 1);
+systemGroup.add(sunlight);
+systemGroup.add(new THREE.AmbientLight(0x2b3550, 0.42));
 
 const sun = new THREE.Mesh(
   new THREE.SphereGeometry(SUN_RADIUS, 72, 48),
   new THREE.MeshBasicMaterial({ map: makeSunTexture(5) })
 );
-scene.add(sun);
-
-const glowTexture = makeGlowTexture();
+sun.userData.key = 'Sun';
+sun.userData.pickScale = SUN_RADIUS * 3.2;
+systemGroup.add(sun);
+pickables.system.push(sun);
 
 const glow = new THREE.Sprite(new THREE.SpriteMaterial({
   map: glowTexture,
@@ -789,7 +1073,7 @@ const glow = new THREE.Sprite(new THREE.SpriteMaterial({
   depthWrite: false,
 }));
 glow.scale.set(SUN_RADIUS * 5.6, SUN_RADIUS * 5.6, 1);
-scene.add(glow);
+systemGroup.add(glow);
 
 const halo = new THREE.Sprite(new THREE.SpriteMaterial({
   map: glowTexture,
@@ -799,11 +1083,9 @@ const halo = new THREE.Sprite(new THREE.SpriteMaterial({
   depthWrite: false,
 }));
 halo.scale.set(SUN_RADIUS * 12, SUN_RADIUS * 12, 1);
-scene.add(halo);
+systemGroup.add(halo);
 
-/* -------------------------------- starfield ------------------------------ */
-
-(function addStars() {
+(function addSystemStars() {
   const count = 6000;
   const positions = new Float32Array(count * 3);
   const colors = new Float32Array(count * 3);
@@ -818,17 +1100,16 @@ scene.add(halo);
     positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
 
     const tint = 0.45 + Math.random() * 0.55;
-    const warm = Math.random();
-    colors[i * 3] = tint * (0.94 + warm * 0.06);
-    colors[i * 3 + 1] = tint * (0.94 + (1 - Math.abs(warm - 0.5) * 2) * 0.06);
-    colors[i * 3 + 2] = tint * (1.0 - warm * 0.1);
+    colors[i * 3] = tint;
+    colors[i * 3 + 1] = tint * 0.97;
+    colors[i * 3 + 2] = tint * 0.92;
   }
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
-  scene.add(new THREE.Points(geometry, new THREE.PointsMaterial({
+  systemGroup.add(new THREE.Points(geometry, new THREE.PointsMaterial({
     size: 1.6,
     sizeAttenuation: true,
     vertexColors: true,
@@ -838,8 +1119,6 @@ scene.add(halo);
   })));
 })();
 
-/* --------------------------------- planets ------------------------------- */
-
 const orbitMaterial = new THREE.LineBasicMaterial({
   color: 0x7b93c4,
   transparent: true,
@@ -847,18 +1126,6 @@ const orbitMaterial = new THREE.LineBasicMaterial({
 });
 
 const bodies = [];
-const pickable = [sun];
-sun.userData.key = 'Sun';
-
-const selection = new THREE.Sprite(new THREE.SpriteMaterial({
-  map: makeSelectionTexture(),
-  blending: THREE.AdditiveBlending,
-  transparent: true,
-  depthWrite: false,
-  opacity: 0.9,
-}));
-selection.visible = false;
-selection.scale.set(1, 1, 1);
 
 function orbitRadius(a, e, theta) {
   return (a * (1 - e * e)) / (1 + e * Math.cos(theta));
@@ -878,7 +1145,7 @@ function addOrbitLine(planet, plane) {
 for (const planet of PLANETS) {
   const plane = new THREE.Object3D();
   plane.rotation.x = planet.inc;
-  scene.add(plane);
+  systemGroup.add(plane);
   addOrbitLine(planet, plane);
 
   const pivot = new THREE.Object3D();
@@ -914,11 +1181,11 @@ for (const planet of PLANETS) {
     })
   );
   mesh.userData.key = planet.name;
+  mesh.userData.pickScale = planet.size * 4.2;
   holder.add(mesh);
-  pickable.push(mesh);
+  pickables.system.push(mesh);
 
   if (planet.kind === 'earth') {
-    // Cloud shell, slightly larger so it floats above the surface.
     const clouds = new THREE.Mesh(
       new THREE.SphereGeometry(planet.size * 1.015, 64, 48),
       new THREE.MeshStandardMaterial({
@@ -931,7 +1198,6 @@ for (const planet of PLANETS) {
     );
     holder.add(clouds);
 
-    // Thin atmosphere: a back-faced shell lit as a rim.
     const atmosphere = new THREE.Mesh(
       new THREE.SphereGeometry(planet.size * 1.06, 48, 32),
       new THREE.ShaderMaterial({
@@ -999,9 +1265,6 @@ for (const planet of PLANETS) {
     );
     moon.position.x = 1.1;
     moonPivot.add(moon);
-
-    // The selection ring rides with whichever body is picked.
-    holder.add(selection);
   }
 
   bodies.push({
@@ -1009,16 +1272,304 @@ for (const planet of PLANETS) {
     holder,
     mesh,
     pivot,
-    plane,
     moonPivot,
     theta: pivot.rotation.y,
     a: planet.a,
     e: planet.e,
     omega: 0.46 * Math.pow(planet.period, -0.42),
     spin: planet.spin * 0.55,
-    size: planet.size,
   });
 }
+
+/* -------------------------------- universe ------------------------------- */
+
+function randomDiscPoint(minR, maxR, flatten) {
+  const r = minR + (maxR - minR) * Math.pow(Math.random(), 0.7);
+  const theta = Math.random() * Math.PI * 2;
+  const y = (Math.random() - 0.5) * flatten * (1 - (r - minR) / (maxR - minR + 1)) * 2;
+  return [Math.cos(theta) * r, y, Math.sin(theta) * r];
+}
+
+function addGalaxyField(group, texture, count, size, minR, maxR, flatten, brightness) {
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+
+  for (let i = 0; i < count; i++) {
+    const [x, y, z] = randomDiscPoint(minR, maxR, flatten);
+    positions[i * 3] = x;
+    positions[i * 3 + 1] = y;
+    positions[i * 3 + 2] = z;
+
+    const warm = Math.random();
+    const tint = brightness * (0.55 + Math.random() * 0.45);
+    colors[i * 3] = tint * (0.85 + warm * 0.15);
+    colors[i * 3 + 1] = tint * (0.88 + (1 - Math.abs(warm - 0.5) * 2) * 0.12);
+    colors[i * 3 + 2] = tint;
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+  group.add(new THREE.Points(geometry, new THREE.PointsMaterial({
+    map: texture,
+    size,
+    sizeAttenuation: true,
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  })));
+}
+
+(function buildUniverse() {
+  const galaxySmall = makeGalaxyTexture(2);
+  const galaxyBig = makeGalaxyTexture(3);
+
+  addGalaxyField(universeGroup, galaxySmall, 2400, 200, 320, 3000, 130, 1.0);
+  addGalaxyField(universeGroup, galaxyBig, 420, 460, 400, 2700, 90, 1.0);
+
+  // Distant background field, far beyond the structures.
+  const count = 24000;
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+
+  for (let i = 0; i < count; i++) {
+    const r = 5000 + Math.random() * 11000;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+    positions[i * 3 + 1] = r * Math.cos(phi);
+    positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+    const tint = 0.4 + Math.random() * 0.5;
+    colors[i * 3] = tint;
+    colors[i * 3 + 1] = tint * 0.98;
+    colors[i * 3 + 2] = tint * 0.95;
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+  universeGroup.add(new THREE.Points(geometry, new THREE.PointsMaterial({
+    size: 26,
+    sizeAttenuation: true,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.75,
+    depthWrite: false,
+  })));
+
+  // Nebulae, so the field is not just dots.
+  const nebulaColors = [0x5f7dff, 0xa855f7, 0xff7a5c, 0x38d9c6, 0xffc46b];
+  for (let i = 0; i < 9; i++) {
+    const [x, y, z] = randomDiscPoint(700, 2800, 260);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: makeNebulaTexture(nebulaColors[i % nebulaColors.length]),
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+    }));
+    sprite.position.set(x, y, z);
+    const scale = 900 + Math.random() * 1500;
+    sprite.scale.set(scale, scale * (0.5 + Math.random() * 0.6), 1);
+    universeGroup.add(sprite);
+  }
+
+  // Named structures you can click.
+  for (const galaxy of GALAXIES) {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTexture,
+      color: galaxy.tint,
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+    }));
+    sprite.position.set(galaxy.pos[0], galaxy.pos[1], galaxy.pos[2]);
+    sprite.scale.set(galaxy.size, galaxy.size, 1);
+    sprite.userData.key = galaxy.key;
+    sprite.userData.pickScale = galaxy.size * 0.9;
+    universeGroup.add(sprite);
+    pickables.universe.push(sprite);
+  }
+
+  // A halo around our own galaxy, so “you are here” is obvious.
+  const home = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: makeSelectionTexture(),
+    color: 0x9fd0ff,
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    opacity: 0.75,
+    depthWrite: false,
+  }));
+  home.scale.set(1400, 1400, 1);
+  universeGroup.add(home);
+})();
+
+/* ------------------------------- multiverse ------------------------------ */
+
+const universeBubbles = [];
+
+(function buildMultiverse() {
+  const bubbleVertex = [
+    'uniform vec3 uColor;',
+    'uniform float uPower;',
+    'varying vec3 vNormal;',
+    'void main() {',
+    '  vNormal = normalize(normalMatrix * normal);',
+    '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+    '}',
+  ].join('\n');
+
+  const bubbleFragment = [
+    'uniform vec3 uColor;',
+    'uniform float uPower;',
+    'varying vec3 vNormal;',
+    'void main() {',
+    '  float rim = pow(1.0 - abs(dot(vNormal, vec3(0.0, 0.0, 1.0))), uPower);',
+    '  gl_FragColor = vec4(uColor, 1.0) * rim * 1.5;',
+    '}',
+  ].join('\n');
+
+  for (const universe of UNIVERSES) {
+    const shell = new THREE.Mesh(
+      new THREE.SphereGeometry(universe.radius, 64, 48),
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: new THREE.Color(universe.color) },
+          uPower: { value: 2.4 },
+        },
+        vertexShader: bubbleVertex,
+        fragmentShader: bubbleFragment,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        side: THREE.FrontSide,
+        depthWrite: false,
+      })
+    );
+    shell.position.set(universe.pos[0], universe.pos[1], universe.pos[2]);
+    shell.userData.key = universe.key;
+    shell.userData.pickScale = universe.radius * 2.2;
+    multiverseGroup.add(shell);
+    pickables.multiverse.push(shell);
+
+    // Faint interior fill so the bubble reads as volume, not a wire ring.
+    const fill = new THREE.Mesh(
+      new THREE.SphereGeometry(universe.radius * 0.99, 48, 32),
+      new THREE.MeshBasicMaterial({
+        color: universe.color,
+        transparent: true,
+        opacity: 0.045,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    fill.position.copy(shell.position);
+    multiverseGroup.add(fill);
+
+    const nebula = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: makeNebulaTexture(universe.color),
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      opacity: 0.4,
+      depthWrite: false,
+    }));
+    nebula.position.copy(shell.position);
+    nebula.scale.set(universe.radius * 1.9, universe.radius * 1.9, 1);
+    multiverseGroup.add(nebula);
+
+    // Galaxies inside this branch, tinted to its palette.
+    const count = 1100;
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const color = new THREE.Color(universe.color);
+
+    for (let i = 0; i < count; i++) {
+      const r = universe.radius * 0.92 * Math.pow(Math.random(), 0.55);
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      positions[i * 3 + 1] = r * Math.cos(phi) * 0.8;
+      positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+      const tint = 0.5 + Math.random() * 0.5;
+      colors[i * 3] = color.r * tint;
+      colors[i * 3 + 1] = color.g * tint;
+      colors[i * 3 + 2] = color.b * tint;
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const points = new THREE.Points(geometry, new THREE.PointsMaterial({
+      map: makeGalaxyTexture(2),
+      size: 110,
+      sizeAttenuation: true,
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }));
+    points.position.copy(shell.position);
+    multiverseGroup.add(points);
+
+    universeBubbles.push({ key: universe.key, shell, points });
+  }
+
+  // Threads between neighbouring branches.
+  const linkPoints = [];
+  const seen = new Set();
+  for (let i = 0; i < UNIVERSES.length; i++) {
+    const from = UNIVERSES[i].pos;
+    const nearest = UNIVERSES
+      .map((u, index) => ({ index, d: Math.hypot(u.pos[0] - from[0], u.pos[1] - from[1], u.pos[2] - from[2]) }))
+      .filter((entry) => entry.index !== i)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 2);
+
+    for (const entry of nearest) {
+      const key = [i, entry.index].sort().join('-');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const to = UNIVERSES[entry.index].pos;
+      linkPoints.push(new THREE.Vector3(from[0], from[1], from[2]));
+      linkPoints.push(new THREE.Vector3(to[0], to[1], to[2]));
+    }
+  }
+
+  const linkGeometry = new THREE.BufferGeometry().setFromPoints(linkPoints);
+  multiverseGroup.add(new THREE.LineSegments(linkGeometry, new THREE.LineBasicMaterial({
+    color: 0x7f9ad0,
+    transparent: true,
+    opacity: 0.16,
+  })));
+
+  // Empty space beyond the branches.
+  const count = 9000;
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const r = 7000 + Math.random() * 12000;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+    positions[i * 3 + 1] = r * Math.cos(phi);
+    positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  multiverseGroup.add(new THREE.Points(geometry, new THREE.PointsMaterial({
+    size: 30,
+    sizeAttenuation: true,
+    color: 0x9fb3d8,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+  })));
+})();
 
 /* ------------------------------- postprocess ----------------------------- */
 
@@ -1038,13 +1589,27 @@ composer.addPass(new OutputPass());
 
 /* -------------------------------- selection ------------------------------ */
 
+const selection = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: makeSelectionTexture(),
+  blending: THREE.AdditiveBlending,
+  transparent: true,
+  depthWrite: false,
+  opacity: 0.9,
+}));
+selection.visible = false;
+scene.add(selection);
+
+let selectedObject = null;
+const worldPosition = new THREE.Vector3();
+
 const card = document.getElementById('card');
 const cardKind = document.getElementById('cardKind');
 const cardTitle = document.getElementById('cardTitle');
 const cardDetails = document.getElementById('cardDetails');
 const cardBlurb = document.getElementById('cardBlurb');
-
-let selectedKey = null;
+const hudTitle = document.getElementById('hudTitle');
+const hudHint = document.getElementById('hudHint');
+const navButtons = Array.from(document.querySelectorAll('.nav button'));
 
 function showCard(key) {
   const info = INFO[key];
@@ -1058,34 +1623,117 @@ function showCard(key) {
   cardBlurb.textContent = info.blurb;
   card.classList.add('is-open');
 
-  selectedKey = key;
+  const hit = pickables[level].find((object) => object.userData.key === key);
+  selectedObject = hit || null;
 
-  if (key === 'Sun') {
-    selection.position.set(0, 0, 0);
-    scene.add(selection);
-    selection.scale.setScalar(SUN_RADIUS * 3.2);
+  if (hit) {
+    selection.scale.setScalar(hit.userData.pickScale || 4);
     selection.visible = true;
-    return;
-  }
-
-  const body = bodies.find((b) => b.key === key);
-  if (body) {
-    body.holder.add(selection);
-    selection.position.set(0, 0, 0);
-    selection.scale.setScalar(body.size * 4.2);
-    selection.visible = true;
+  } else {
+    selection.visible = false;
   }
 }
 
 function hideCard() {
   card.classList.remove('is-open');
-  selectedKey = null;
+  selectedObject = null;
   selection.visible = false;
 }
 
 document.getElementById('cardClose').addEventListener('click', hideCard);
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') hideCard();
+});
+
+/* --------------------------------- levels -------------------------------- */
+
+const LEVELS = {
+  system: {
+    title: 'The Solar System',
+    hint: 'Drag to rotate · scroll to zoom · click a world',
+    camera: [0, 30, 66],
+    radius: 58,
+    min: 11,
+    max: 200,
+    far: 4000,
+  },
+  universe: {
+    title: 'The Observable Universe',
+    hint: 'Every point is a galaxy · click one · 93 billion light-years across',
+    camera: [0, 1500, 3400],
+    radius: 3300,
+    min: 600,
+    max: 9000,
+    far: 24000,
+  },
+  multiverse: {
+    title: 'The Multiverse',
+    hint: 'Each bubble is a whole cosmos · hypothetical, not observed',
+    camera: [0, 2400, 7000],
+    radius: 4700,
+    min: 2600,
+    max: 20000,
+    far: 46000,
+  },
+};
+
+let level = 'system';
+
+// Each scale is framed from the radius it has to fit, so a narrow screen
+// pulls the camera back instead of cropping the view.
+function applyView(config) {
+  const tan = Math.tan((camera.fov * Math.PI) / 360);
+  const fit = Math.max(
+    config.radius / (tan * camera.aspect),
+    config.radius / tan
+  );
+  const base = Math.hypot(config.camera[0], config.camera[1], config.camera[2]);
+  const distance = Math.max(base, fit * 1.02);
+  const scale = distance / base;
+
+  camera.position.set(
+    config.camera[0] * scale,
+    config.camera[1] * scale,
+    config.camera[2] * scale
+  );
+  camera.far = config.far;
+  camera.updateProjectionMatrix();
+
+  controls.minDistance = config.min * scale;
+  controls.maxDistance = config.max * scale;
+  controls.target.set(0, 0, 0);
+  controls.update();
+}
+
+function setLevel(next) {
+  if (next === level || !LEVELS[next]) return;
+  const config = LEVELS[next];
+  level = next;
+
+  systemGroup.visible = next === 'system';
+  universeGroup.visible = next === 'universe';
+  multiverseGroup.visible = next === 'multiverse';
+
+  hudTitle.textContent = config.title;
+  hudHint.textContent = config.hint;
+
+  applyView(config);
+
+  for (const button of navButtons) {
+    button.classList.toggle('is-active', button.dataset.level === next);
+  }
+
+  hideCard();
+}
+
+for (const button of navButtons) {
+  button.addEventListener('click', () => setLevel(button.dataset.level));
+}
+
+window.addEventListener('keydown', (event) => {
+  if (event.key === '1') setLevel('system');
+  if (event.key === '2') setLevel('universe');
+  if (event.key === '3') setLevel('multiverse');
 });
 
 /* --------------------------------- picking ------------------------------- */
@@ -1102,10 +1750,10 @@ function setPointer(event) {
   pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
 }
 
-function bodyAt(event) {
+function objectAt(event) {
   setPointer(event);
   raycaster.setFromCamera(pointer, camera);
-  const hits = raycaster.intersectObjects(pickable, false);
+  const hits = raycaster.intersectObjects(pickables[level], false);
   return hits.length ? hits[0].object : null;
 }
 
@@ -1119,14 +1767,14 @@ renderer.domElement.addEventListener('pointerup', (event) => {
   if (performance.now() - downTime > 600) return;
   if (Math.hypot(event.clientX - downX, event.clientY - downY) > 7) return;
 
-  const hit = bodyAt(event);
+  const hit = objectAt(event);
   if (hit && hit.userData.key) showCard(hit.userData.key);
   else hideCard();
 });
 
 renderer.domElement.addEventListener('pointermove', (event) => {
   if (event.buttons !== 0) return;
-  renderer.domElement.style.cursor = bodyAt(event) ? 'pointer' : '';
+  renderer.domElement.style.cursor = objectAt(event) ? 'pointer' : '';
 });
 
 /* ---------------------------------- loop --------------------------------- */
@@ -1137,15 +1785,33 @@ let firstFrame = true;
 function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
 
-  for (const body of bodies) {
-    body.theta += body.omega * dt;
-    body.pivot.rotation.y = body.theta;
-    body.holder.position.x = orbitRadius(body.a, body.e, body.theta);
-    body.mesh.rotation.y += body.spin * dt;
-    if (body.moonPivot) body.moonPivot.rotation.y += 1.1 * dt;
+  if (systemGroup.visible) {
+    for (const body of bodies) {
+      body.theta += body.omega * dt;
+      body.pivot.rotation.y = body.theta;
+      body.holder.position.x = orbitRadius(body.a, body.e, body.theta);
+      body.mesh.rotation.y += body.spin * dt;
+      if (body.moonPivot) body.moonPivot.rotation.y += 1.1 * dt;
+    }
+    sun.rotation.y += dt * 0.05;
   }
 
-  sun.rotation.y += dt * 0.05;
+  if (universeGroup.visible) {
+    universeGroup.rotation.y += dt * 0.006;
+  }
+
+  if (multiverseGroup.visible) {
+    multiverseGroup.rotation.y += dt * 0.009;
+    for (const bubble of universeBubbles) {
+      bubble.points.rotation.y += dt * 0.05;
+    }
+  }
+
+  if (selectedObject) {
+    selectedObject.getWorldPosition(worldPosition);
+    selection.position.copy(worldPosition);
+    selection.material.opacity = 0.65 + Math.sin(performance.now() * 0.003) * 0.2;
+  }
 
   controls.update();
   composer.render();
@@ -1171,9 +1837,13 @@ function onResize() {
   composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   composer.setSize(width, height);
   bloom.setSize(width, height);
+
+  // A narrower window needs the camera further back to keep the scale framed.
+  applyView(LEVELS[level]);
 }
 
 window.addEventListener('resize', onResize);
+applyView(LEVELS.system);
 animate();
 </script>
 </body>
